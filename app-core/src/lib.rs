@@ -4,6 +4,7 @@ mod config;
 mod error;
 mod library_model;
 mod library_menu;
+mod lyrics;
 pub mod media_server;
 mod playback;
 mod profile;
@@ -31,7 +32,9 @@ pub use profile::ProfileStore;
 pub use library_model::{LibraryMenuFilters, LoadSongsParams, SongsMeta, SongsStore};
 pub use library_menu::{LibraryMenuItem, LibraryMenuItems, load_library_menu_items};
 pub use scanner::start_scan;
-pub use library_db::{init_library, library_db_path};
+pub use library_db::{init_library, library_db_path, load_song_by_hash, update_song_fields};
+pub use lyrics::{import_lyrics_file, remove_lyrics_file, has_user_lyrics_file, get_user_lyrics_path};
+pub use song::TranscriptSource;
 pub use vendor::{
     clear_vendor_dir, is_ready, mark_ready, step_create_venv, step_download_ffmpeg,
     step_download_uv, step_extract_scripts, step_install_packages, step_install_python,

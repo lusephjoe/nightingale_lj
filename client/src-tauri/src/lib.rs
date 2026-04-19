@@ -2,6 +2,7 @@ mod analyzer;
 mod cache;
 mod config;
 mod logging;
+mod lyrics;
 mod microphones;
 mod playback;
 mod profile;
@@ -18,6 +19,7 @@ use cache::{
     calculate_cache_stats, clear_all, clear_models_command, clear_videos_command,
 };
 use config::{load_config, save_config};
+use lyrics::{import_song_lyrics, remove_song_lyrics, get_song_lyrics_info};
 use microphones::{list_microphones, start_mic_capture, stop_mic_capture};
 use playback::{
     ensure_mp3_stems, ensure_playable_source_video, fetch_pixabay_videos, get_audio_paths,
@@ -111,6 +113,10 @@ pub fn run() {
             reanalyze_full,
             shift_key,
             shift_tempo,
+            // Lyrics
+            import_song_lyrics,
+            remove_song_lyrics,
+            get_song_lyrics_info,
             // Playback
             load_transcript,
             get_audio_paths,

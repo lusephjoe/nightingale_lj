@@ -1,0 +1,4 @@
+Hello world this is a test
+These are sample lyrics for testing
+The alignment should work with these words
+Even with punctuation and different lengths

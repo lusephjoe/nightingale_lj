@@ -375,7 +375,19 @@ fn process_song(file_hash: &str, cache: &CacheDir) {
     update_queue_status(file_hash, QueuedStatus::Analyzing(0));
 
     let config = AppConfig::load();
-    let lyrics_path = fetch_lrclib_lyrics(&song, cache);
+    
+    // Check for user-provided lyrics first, then fall back to LRCLIB
+    let lyrics_path = if let Some(ref user_lyrics) = song.user_lyrics_path {
+        if user_lyrics.exists() {
+            Some(user_lyrics.clone())
+        } else {
+            // User lyrics file is missing, clear the reference and fetch LRCLIB
+            warn!("[analyzer] User lyrics file not found: {}, falling back to LRCLIB", user_lyrics.display());
+            fetch_lrclib_lyrics(&song, cache)
+        }
+    } else {
+        fetch_lrclib_lyrics(&song, cache)
+    };
 
     let mut cmd_json = serde_json::json!({
         "command": "analyze",

@@ -84,6 +84,10 @@ impl CacheDir {
         self.path.join(format!("{hash}_lyrics.json"))
     }
 
+    pub fn user_lyrics_path(&self, hash: &str) -> PathBuf {
+        self.path.join(format!("{hash}_user_lyrics.txt"))
+    }
+
     pub fn cover_path(&self, hash: &str) -> PathBuf {
         self.path.join(format!("{hash}_cover.jpg"))
     }

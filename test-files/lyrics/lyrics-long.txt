@@ -1,0 +1,3 @@
+This is an extremely long line of lyrics that goes on and on and on to test how the system handles very lengthy lyrical content that might exceed normal expectations for typical song lyrics and should test validation systems
+Short line
+Another extremely long line that contains many words and should test the validation and parsing systems thoroughly to ensure robust handling of edge cases

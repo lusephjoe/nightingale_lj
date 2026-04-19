@@ -325,6 +325,7 @@ fn transcript_source_to_db(t: Option<TranscriptSource>) -> Option<String> {
     t.map(|s| match s {
         TranscriptSource::Lyrics => "lyrics".to_string(),
         TranscriptSource::Generated => "generated".to_string(),
+        TranscriptSource::UserFile => "user_file".to_string(),
     })
 }
 

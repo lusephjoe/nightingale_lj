@@ -18,8 +18,12 @@ use crate::{cache::CacheDir, error::NightingaleError};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub enum TranscriptSource {
+    /// Lyrics fetched from LRCLIB API
     Lyrics,
+    /// Generated via WhisperX transcription
     Generated,
+    /// User-provided lyrics file
+    UserFile,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -45,6 +49,9 @@ pub struct Song {
     #[serde(default)]
     pub key_offset: i32,
     pub is_video: bool,
+    /// Path to user-provided lyrics file (if any)
+    #[serde(default)]
+    pub user_lyrics_path: Option<PathBuf>,
 }
 
 fn default_tempo() -> f64 {
@@ -118,6 +125,7 @@ impl Song {
             tempo,
             key_offset,
             is_video,
+            user_lyrics_path: None,
         }
     }
 }

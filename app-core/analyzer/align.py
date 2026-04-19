@@ -1,11 +1,88 @@
 """Lyrics alignment: align pre-fetched lyrics text to vocals audio using WhisperX."""
 
 import json
+import os
 import re
 
 from audio import detect_vocal_region
 from language import detect_language_multiwindow
 from whisper_compat import progress, align_device_for, compute_type_for, align_with_fallback
+
+
+def detect_lyrics_format(lyrics_path: str) -> str:
+    """Detect the format of a lyrics file (text or json).
+    
+    Args:
+        lyrics_path: Path to the lyrics file
+        
+    Returns:
+        Format type: "text" or "json"
+    """
+    if not os.path.isfile(lyrics_path):
+        raise ValueError(f"Lyrics file not found: {lyrics_path}")
+    
+    # First try by extension
+    _, ext = os.path.splitext(lyrics_path.lower())
+    if ext == ".txt":
+        return "text"
+    elif ext == ".json":
+        return "json"
+    
+    # If extension is ambiguous, try to parse as JSON
+    try:
+        with open(lyrics_path, "r", encoding="utf-8") as f:
+            content = f.read().strip()
+            if content.startswith("{") and content.endswith("}"):
+                json.loads(content)
+                return "json"
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        pass
+    
+    # Default to text format
+    return "text"
+
+
+def parse_lyrics_file(lyrics_path: str) -> list[str]:
+    """Parse a lyrics file and return cleaned lines.
+    
+    Args:
+        lyrics_path: Path to the lyrics file
+        
+    Returns:
+        List of cleaned lyric lines
+        
+    Raises:
+        ValueError: If file is empty or invalid format
+    """
+    format_type = detect_lyrics_format(lyrics_path)
+    
+    if format_type == "json":
+        with open(lyrics_path, "r", encoding="utf-8") as f:
+            try:
+                lyrics_data = json.load(f)
+                lines = lyrics_data.get("lines", [])
+            except json.JSONDecodeError as e:
+                raise ValueError(f"Invalid JSON format in lyrics file: {e}")
+    else:  # text format
+        with open(lyrics_path, "r", encoding="utf-8") as f:
+            try:
+                content = f.read()
+                lines = [line.strip() for line in content.splitlines()]
+            except UnicodeDecodeError as e:
+                raise ValueError(f"Invalid text encoding in lyrics file: {e}")
+    
+    # Clean and validate lines
+    clean_lines: list[str] = []
+    for line in lines:
+        text = line.strip() if isinstance(line, str) else str(line).strip()
+        if text:
+            clean_lines.append(text)
+    
+    if not clean_lines:
+        raise ValueError("Lyrics file contains no valid text content")
+    
+    print(f"[nightingale:LOG] Parsed {len(clean_lines)} lyrics lines from {format_type} file", flush=True)
+    return clean_lines
 
 
 def align_lyrics(
@@ -30,17 +107,7 @@ def align_lyrics(
     import whisperx
 
     progress(55, "Loading lyrics...")
-    with open(lyrics_path, "r", encoding="utf-8") as f:
-        lyrics_data = json.load(f)
-
-    lines = lyrics_data.get("lines", [])
-    print(f"[nightingale:LOG] Lyrics loaded: {len(lines)} lines", flush=True)
-
-    clean_lines: list[str] = []
-    for line in lines:
-        text = line.strip() if isinstance(line, str) else str(line).strip()
-        if text:
-            clean_lines.append(text)
+    clean_lines = parse_lyrics_file(lyrics_path)
 
     audio = whisperx.load_audio(vocals_path)
     duration_secs = len(audio) / 16000

@@ -1,0 +1,4 @@
+Hello world this is a test song
+These are sample lyrics for testing alignment
+The system should work with natural language
+Even with punctuation and different lengths

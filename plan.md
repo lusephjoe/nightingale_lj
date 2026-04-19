@@ -1,7 +1,7 @@
-# Ground Truth Lyrics Injection Implementation Plan
+# Ground Truth Lyrics Injection Implementation Plan (Text Files Focus)
 
 ## Overview
-Implement a system to allow users to provide ground truth lyrics (from text files or future API integrations like Genius) that will be used instead of WhisperX transcription, leveraging the existing forced alignment infrastructure.
+Implement a system to allow users to provide ground truth lyrics from text files that will be used instead of WhisperX transcription, leveraging the existing forced alignment infrastructure. Focus on text file support only, keeping existing LRCLIB integration as-is.
 
 ## Current State Analysis
 - **Existing Lyrics System**: LRCLIB API integration already exists in `analyzer.rs:544-664`
@@ -21,15 +21,15 @@ Implement a system to allow users to provide ground truth lyrics (from text file
    - Create test fixtures in `app-core/src/` for lyrics file handling
    - Add integration tests for Tauri command layer
 
-### Phase 2: Generic Text File Support
+### Phase 2: Text File Support
 3. **Extend lyrics file format support**:
-   - Update `align.py` to support plain text files (not just JSON)
-   - Add format detection and parsing logic
-   - Write tests for various text file formats (.txt, .lrc, .json)
+   - Update `align.py` to support plain text files (.txt) in addition to existing JSON format
+   - Add format detection (JSON vs plain text)
+   - Write tests for text file parsing and validation
 
 4. **Add Rust-side lyrics file management**:
-   - Create `LyricsSource` enum in `song.rs` (File, LRCLIB, Future: Genius)
-   - Add lyrics file path storage in song metadata
+   - Create `LyricsSource` enum in `song.rs` (UserFile, LRCLIB)
+   - Add user lyrics file path storage in song metadata
    - Implement cache management for user-provided lyrics files
 
 ### Phase 3: UI Integration
@@ -39,31 +39,20 @@ Implement a system to allow users to provide ground truth lyrics (from text file
    - `get_lyrics_source(file_hash: String) -> Option<LyricsSource>`
 
 6. **Frontend components** (React):
-   - Add lyrics upload dialog in song management UI
-   - Display lyrics source indicator (transcribed vs imported)
+   - Add lyrics file upload dialog in song management UI
+   - Display lyrics source indicator (transcribed vs imported vs LRCLIB)
    - Add option to choose between transcription and alignment
 
-### Phase 4: Advanced Features & API Foundation
+### Phase 4: Validation & Polish
 7. **Lyrics validation and preprocessing**:
-   - Add text cleaning and normalization
-   - Implement lyrics quality scoring
+   - Add text cleaning and normalization for user files
+   - Implement basic lyrics quality checks (non-empty, reasonable length)
    - Add fallback to transcription if alignment fails
 
-8. **API integration foundation**:
-   - Abstract lyrics fetching interface for future Genius API
-   - Add configuration for external lyrics sources
-   - Implement rate limiting and caching for API calls
-
-### Phase 5: Integration Testing & Polish
-9. **End-to-end testing**:
-   - Test full pipeline with imported lyrics vs transcription
+8. **End-to-end testing**:
+   - Test full pipeline with imported text files vs transcription
    - Performance testing for alignment vs transcription
-   - Error handling and recovery scenarios
-
-10. **Documentation and CLI tools**:
-    - Add lyrics import to CLI interface
-    - Update user documentation
-    - Create migration tools for existing libraries
+   - Error handling for malformed or mismatched lyrics files
 
 ## Key Technical Details
 
@@ -72,32 +61,36 @@ Implement a system to allow users to provide ground truth lyrics (from text file
 app-core/
 ├── analyzer/
 │   ├── test_lyrics_injection.py    # New test suite
-│   ├── align.py                    # Extend for text files
-│   └── lyrics_sources.py           # New: API abstraction
+│   └── align.py                    # Extend for plain text files
 ├── src/
-│   ├── lyrics.rs                   # New: lyrics management
+│   ├── lyrics.rs                   # New: user lyrics file management
 │   ├── song.rs                     # Extend with LyricsSource
-│   └── analyzer.rs                 # Extend commands
+│   └── analyzer.rs                 # Extend with lyrics commands
 └── tests/
-    ├── fixtures/                   # Test data
+    ├── fixtures/                   # Test data (sample audio + lyrics)
     └── lyrics_integration_test.rs   # New integration tests
 ```
 
+### Text File Format Support
+- **Plain text (.txt)**: Line-by-line lyrics, one line per lyric segment
+- **Existing JSON**: Keep current LRCLIB format compatibility
+- **Auto-detection**: Detect format based on file content/extension
+
 ### WhisperX Integration
-- Leverage existing `--lyrics` parameter support in pipeline
+- Leverage existing `lyrics_path` parameter in pipeline
 - Use forced alignment with user text instead of transcription
 - Maintain word-level timestamps through alignment process
 
 ### Testing Strategy
-- **Unit tests**: Individual component testing (file parsing, validation)
-- **Integration tests**: Full pipeline testing with sample audio/lyrics
+- **Unit tests**: File parsing, validation, format detection
+- **Integration tests**: Full pipeline with sample audio/lyrics files
 - **Performance tests**: Alignment speed vs transcription speed
-- **Error handling tests**: Malformed files, mismatched lyrics
+- **Error handling tests**: Invalid files, mismatched lyrics
 
 ### Benefits
 - **Accuracy**: User-provided lyrics eliminate transcription errors
 - **Speed**: Alignment is faster than full transcription
-- **Flexibility**: Foundation for multiple lyrics sources (Genius, Musixmatch, etc.)
-- **Compatibility**: Seamless fallback to existing transcription system
+- **Simplicity**: Focus on text files keeps implementation straightforward
+- **Compatibility**: Works alongside existing LRCLIB system
 
-This plan follows TDD principles by establishing comprehensive testing first, then implementing features incrementally with continuous validation.
+This streamlined plan focuses on implementing robust text file support while maintaining the existing LRCLIB functionality, following TDD principles throughout.
