@@ -454,6 +454,67 @@ class TestMapWordsToLines(unittest.TestCase):
             self.assertLessEqual(len(seg["words"]), 10)
 
 
+class TestNormaliseForAlignment(unittest.TestCase):
+    """Tests for _normalise_for_alignment — the pre-processing applied before whisperx.align()."""
+
+    def _norm(self, text):
+        from align import _normalise_for_alignment
+        return _normalise_for_alignment(text)
+
+    def test_lowercases(self):
+        self.assertEqual(self._norm("Hello World"), "hello world")
+
+    def test_strips_punctuation(self):
+        self.assertEqual(self._norm("Hello, world!"), "hello world")
+
+    def test_preserves_apostrophes(self):
+        """Apostrophes in contractions must survive so 'don't' stays 'don't'."""
+        self.assertEqual(self._norm("Don't stop believin'"), "don't stop believin'")
+
+    def test_strips_accents(self):
+        self.assertEqual(self._norm("Ñoño café"), "nono cafe")
+
+    def test_strips_unicode_punctuation(self):
+        self.assertEqual(self._norm("Rock 'n' Roll… forever!"), "rock 'n' roll forever")
+
+    def test_collapses_whitespace(self):
+        self.assertEqual(self._norm("too   many   spaces"), "too many spaces")
+
+    def test_empty_string(self):
+        self.assertEqual(self._norm(""), "")
+
+    def test_normalised_text_used_for_alignment_not_display(self):
+        """align_lyrics must pass normalised text to the aligner but return original lines."""
+        mock_whisperx = sys.modules["whisperx"]
+        audio = np.random.randn(16000 * 10)
+        mock_whisperx.load_audio.return_value = audio
+
+        mock_result = {"segments": [{"words": [
+            {"word": "hello", "start": 1.0, "end": 1.3},
+            {"word": "world", "start": 1.3, "end": 1.6},
+        ]}]}
+
+        with patch("align.detect_vocal_region", return_value=(1.0, 9.0)), \
+             patch("align.detect_language_multiwindow", return_value="en"), \
+             patch("align.align_with_fallback", return_value=mock_result) as mock_align:
+
+            import tempfile, os
+            tmp = tempfile.NamedTemporaryFile(suffix=".txt", mode="w", delete=False)
+            tmp.write("Hello, world!")
+            tmp.close()
+            try:
+                from align import align_lyrics
+                result = align_lyrics(tmp.name, "vocals.wav", "cpu")
+                # The text passed to the aligner should be normalised (no punctuation, lowercase)
+                call_segments = mock_align.call_args[0][0]
+                self.assertEqual(call_segments[0]["text"], "hello world")
+                # The segment text returned to the caller should be the original
+                if result["segments"]:
+                    self.assertEqual(result["segments"][0]["text"], "Hello, world!")
+            finally:
+                os.unlink(tmp.name)
+
+
 if __name__ == "__main__":
     # Run tests
     unittest.main(verbosity=2)

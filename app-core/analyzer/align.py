@@ -3,10 +3,30 @@
 import json
 import os
 import re
+import unicodedata
 
 from audio import detect_vocal_region
 from language import detect_language_multiwindow
 from whisper_compat import progress, align_device_for, compute_type_for, align_with_fallback
+
+
+def _normalise_for_alignment(text: str) -> str:
+    """Normalise a lyric line for passing to the WhisperX forced aligner.
+
+    WhisperX strips punctuation and lowercases internally before phoneme
+    matching, so sending it raw punctuated text causes mismatches that leave
+    words unaligned. This function mirrors that preprocessing so the text we
+    submit matches what the aligner expects to see.
+
+    The original line is preserved separately for display purposes.
+    """
+    # NFD decompose then drop combining marks (accents, diacritics)
+    text = unicodedata.normalize("NFD", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    # Remove punctuation except apostrophes (needed for contractions)
+    text = re.sub(r"[^\w\s']", " ", text)
+    # Collapse whitespace
+    return re.sub(r"\s+", " ", text).strip().lower()
 
 
 def detect_lyrics_format(lyrics_path: str) -> str:
@@ -141,7 +161,9 @@ def align_lyrics(
         progress(59, f"Detected language: {language}")
 
     progress(80, f"Final alignment from {vocal_start:.1f}s...")
-    full_text = " ".join(clean_lines)
+    normalised_lines = [_normalise_for_alignment(l) for l in clean_lines]
+    full_text = " ".join(normalised_lines)
+    print(f"[nightingale:LOG] Normalised text for alignment: '{full_text[:120]}'", flush=True)
     raw_segments = [{"text": full_text, "start": vocal_start, "end": vocal_end}]
 
     align_result = align_with_fallback(raw_segments, audio, language, a_device, pre_align_cleanup)
