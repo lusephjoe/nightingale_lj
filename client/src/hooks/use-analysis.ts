@@ -7,6 +7,7 @@ import {
   reanalyzeFull,
   reanalyzeTranscript,
 } from "@/tauri-bridge/analysis";
+import { importSongLyrics, removeSongLyrics } from "@/tauri-bridge/lyrics";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toast } from "sonner";
@@ -40,12 +41,31 @@ export const useAnalysis = () => {
         }
       };
 
+    const wrapWithResult =
+      <A extends unknown[]>(
+        handler: (...args: A) => Promise<{ success: boolean; message: string }>,
+        invalidate: () => void,
+      ) =>
+      async (...args: A): Promise<{ success: boolean; message: string }> => {
+        try {
+          const result = await handler(...args);
+          if (result.success) invalidate();
+          return result;
+        } catch (error: unknown) {
+          const message = error instanceof Error ? error.message : "unknown error";
+          toast.error(`Error: ${message}`);
+          return { success: false, message };
+        }
+      };
+
     return {
       enqueueOne: wrap(enqueueOne, invalidateQueue),
       enqueueAll: wrap(() => enqueueAll({ artist, album, query }), invalidateQueue),
       deleteSongCache: wrap(deleteSongCache, invalidateSongs),
       reanalyzeTranscript: wrap(reanalyzeTranscript, invalidateSongs),
       reanalyzeFull: wrap(reanalyzeFull, invalidateSongs),
+      importSongLyrics: wrapWithResult(importSongLyrics, invalidateSongs),
+      removeSongLyrics: wrapWithResult(removeSongLyrics, invalidateSongs),
     };
   }, [queryClient, artist, album, query]);
 };

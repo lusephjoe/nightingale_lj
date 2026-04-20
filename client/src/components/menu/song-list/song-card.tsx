@@ -5,6 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
@@ -17,6 +18,8 @@ import {
   AudioLinesIcon,
   LanguagesIcon,
   FileTextIcon,
+  FileUpIcon,
+  FileX2Icon,
   LoaderCircleIcon,
   MenuIcon,
   MusicIcon,
@@ -99,15 +102,26 @@ export const SongCard = memo(
     const navigate = useNavigate();
     const { setMode } = useDialog();
     const queryClient = useQueryClient();
-    const { enqueueOne, deleteSongCache, reanalyzeFull, reanalyzeTranscript } = useAnalysis();
+    const {
+      enqueueOne,
+      deleteSongCache,
+      reanalyzeFull,
+      reanalyzeTranscript,
+      importSongLyrics,
+      removeSongLyrics,
+    } = useAnalysis();
     const { label, variant, className, isAnalyzing, isReady } = getStatusInfo(
       song.is_analyzed,
       queueStatus,
     );
 
-    const displaySource = isReady
-      ? ` (${song.transcript_source === "Lyrics" ? "Lyrics" : "Generated"})`
-      : "";
+    const sourceLabel =
+      song.transcript_source === "Lyrics"
+        ? "Lyrics"
+        : song.transcript_source === "UserFile"
+          ? "Custom"
+          : "Generated";
+    const displaySource = isReady ? ` (${sourceLabel})` : "";
 
     const disabled = shifting.tempo || shifting.key;
 
@@ -222,6 +236,37 @@ export const SongCard = memo(
                   <LanguagesIcon />
                   Change language
                 </DropdownMenuItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  onClick={withMenuAction(async () => {
+                    const result = await importSongLyrics(song.file_hash);
+                    if (result.success) {
+                      toast.success(`Lyrics imported for "${song.title}". Re-analyzing…`);
+                    } else if (result.message !== "No file selected") {
+                      toast.error(result.message);
+                    }
+                  })}
+                >
+                  <FileUpIcon />
+                  Import lyrics file
+                </DropdownMenuItem>
+                {song.user_lyrics_path != null && (
+                  <DropdownMenuItem
+                    onClick={withMenuAction(async () => {
+                      const result = await removeSongLyrics(song.file_hash);
+                      if (result.success) {
+                        toast.success(`Custom lyrics removed for "${song.title}". Re-analyzing…`);
+                      } else {
+                        toast.error(result.message);
+                      }
+                    })}
+                  >
+                    <FileX2Icon />
+                    Remove custom lyrics
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
