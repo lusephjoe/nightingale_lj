@@ -1,8 +1,12 @@
 target/
 .env
+notes/
 
 # Site
 site/node_modules/
 site/dist/
 site/docs/book/
 site/.astro/
+
+# Analyzer
+app-core/analyzer/__pycache__

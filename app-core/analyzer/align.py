@@ -57,24 +57,28 @@ def parse_lyrics_file(lyrics_path: str) -> list[str]:
     format_type = detect_lyrics_format(lyrics_path)
     
     if format_type == "json":
-        with open(lyrics_path, "r", encoding="utf-8") as f:
+        with open(lyrics_path, "r", encoding="utf-8-sig") as f:
             try:
                 lyrics_data = json.load(f)
                 lines = lyrics_data.get("lines", [])
+                if not isinstance(lines, list):
+                    raise ValueError("JSON lyrics file must have a 'lines' array")
             except json.JSONDecodeError as e:
                 raise ValueError(f"Invalid JSON format in lyrics file: {e}")
     else:  # text format
-        with open(lyrics_path, "r", encoding="utf-8") as f:
+        with open(lyrics_path, "r", encoding="utf-8-sig") as f:
             try:
                 content = f.read()
-                lines = [line.strip() for line in content.splitlines()]
+                lines = content.splitlines()
             except UnicodeDecodeError as e:
                 raise ValueError(f"Invalid text encoding in lyrics file: {e}")
-    
-    # Clean and validate lines
+
+    # Strip LRC timestamps ([mm:ss.xx] or [mm:ss:xx]) and clean lines
+    _lrc_tag = re.compile(r"^\[[\d:.]+\]\s*")
     clean_lines: list[str] = []
     for line in lines:
         text = line.strip() if isinstance(line, str) else str(line).strip()
+        text = _lrc_tag.sub("", text).strip()
         if text:
             clean_lines.append(text)
     

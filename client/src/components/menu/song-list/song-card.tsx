@@ -195,7 +195,7 @@ export const SongCard = memo(
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="xs" disabled={!isReady || disabled}>
+              <Button variant="outline" size="xs" disabled={disabled || isAnalyzing}>
                 <MenuIcon /> Actions
               </Button>
             </DropdownMenuTrigger>
@@ -203,47 +203,10 @@ export const SongCard = memo(
               <DropdownMenuGroup>
                 <DropdownMenuItem
                   onClick={withMenuAction(async () => {
-                    await deleteSongCache(song.file_hash);
-                    toast.info(`Cache deleted for "${song.title}"`);
-                  })}
-                >
-                  <Trash2Icon />
-                  Delete cache
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={withMenuAction(async () => {
-                    reanalyzeTranscript(song.file_hash);
-                    toast.info(`Reanalyzing transcript for "${song.title}"`);
-                  })}
-                >
-                  <FileTextIcon />
-                  Reanalyze transcript
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={withMenuAction(async () => {
-                    reanalyzeFull(song.file_hash);
-                    toast.info(`Reanalyzing full (with stems) for "${song.title}"`);
-                  })}
-                >
-                  <AudioLinesIcon />
-                  Reanalyze full (with stems)
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={withMenuAction(async () => {
-                    setMode({ mode: "language", song });
-                  })}
-                >
-                  <LanguagesIcon />
-                  Change language
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuItem
-                  onClick={withMenuAction(async () => {
                     const result = await importSongLyrics(song.file_hash);
                     if (result.success) {
-                      toast.success(`Lyrics imported for "${song.title}". Re-analyzing…`);
+                      enqueueOne(song.file_hash);
+                      toast.success(`Lyrics imported for "${song.title}". Starting analysis…`);
                     } else if (result.message !== "No file selected") {
                       toast.error(result.message);
                     }
@@ -257,7 +220,7 @@ export const SongCard = memo(
                     onClick={withMenuAction(async () => {
                       const result = await removeSongLyrics(song.file_hash);
                       if (result.success) {
-                        toast.success(`Custom lyrics removed for "${song.title}". Re-analyzing…`);
+                        toast.success(`Custom lyrics removed for "${song.title}".`);
                       } else {
                         toast.error(result.message);
                       }
@@ -268,6 +231,48 @@ export const SongCard = memo(
                   </DropdownMenuItem>
                 )}
               </DropdownMenuGroup>
+              {isReady && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      onClick={withMenuAction(async () => {
+                        await deleteSongCache(song.file_hash);
+                        toast.info(`Cache deleted for "${song.title}"`);
+                      })}
+                    >
+                      <Trash2Icon />
+                      Delete cache
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={withMenuAction(async () => {
+                        reanalyzeTranscript(song.file_hash);
+                        toast.info(`Reanalyzing transcript for "${song.title}"`);
+                      })}
+                    >
+                      <FileTextIcon />
+                      Reanalyze transcript
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={withMenuAction(async () => {
+                        reanalyzeFull(song.file_hash);
+                        toast.info(`Reanalyzing full (with stems) for "${song.title}"`);
+                      })}
+                    >
+                      <AudioLinesIcon />
+                      Reanalyze full (with stems)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={withMenuAction(async () => {
+                        setMode({ mode: "language", song });
+                      })}
+                    >
+                      <LanguagesIcon />
+                      Change language
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </ItemContent>
