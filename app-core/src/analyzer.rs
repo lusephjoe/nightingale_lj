@@ -376,18 +376,28 @@ fn process_song(file_hash: &str, cache: &CacheDir) {
 
     let config = AppConfig::load();
     
-    // Check for user-provided lyrics first, then fall back to LRCLIB
-    let lyrics_path = if let Some(ref user_lyrics) = song.user_lyrics_path {
+    // Check for user-provided lyrics first, then fall back to LRCLIB.
+    // Track which source won so finalize_song can persist the correct TranscriptSource.
+    let (lyrics_path, lyrics_source) = if let Some(ref user_lyrics) = song.user_lyrics_path {
         if user_lyrics.exists() {
-            Some(user_lyrics.clone())
+            info!("[analyzer] Lyrics source: user file ({})", user_lyrics.display());
+            (Some(user_lyrics.clone()), Some(TranscriptSource::UserFile))
         } else {
-            // User lyrics file is missing, clear the reference and fetch LRCLIB
             warn!("[analyzer] User lyrics file not found: {}, falling back to LRCLIB", user_lyrics.display());
-            fetch_lrclib_lyrics(&song, cache)
+            let path = fetch_lrclib_lyrics(&song, cache);
+            let src = path.as_ref().map(|_| TranscriptSource::Lyrics);
+            (path, src)
         }
     } else {
-        fetch_lrclib_lyrics(&song, cache)
+        let path = fetch_lrclib_lyrics(&song, cache);
+        let src = path.as_ref().map(|_| TranscriptSource::Lyrics);
+        (path, src)
     };
+
+    match &lyrics_path {
+        Some(p) => info!("[analyzer] Lyrics resolved → {}", p.display()),
+        None => info!("[analyzer] No lyrics found — will transcribe with WhisperX"),
+    }
 
     let mut cmd_json = serde_json::json!({
         "command": "analyze",
@@ -422,7 +432,7 @@ fn process_song(file_hash: &str, cache: &CacheDir) {
         let server = guard.as_mut().unwrap();
         match send_and_monitor(server, &json_str, file_hash) {
             Ok(SongResult::Done) => {
-                finalize_song(file_hash, cache);
+                finalize_song(file_hash, cache, lyrics_source);
                 return;
             }
             Ok(SongResult::Oom) => {
@@ -465,18 +475,22 @@ fn process_song(file_hash: &str, cache: &CacheDir) {
     }
 }
 
-fn finalize_song(file_hash: &str, cache: &CacheDir) {
+fn finalize_song(file_hash: &str, cache: &CacheDir, source_override: Option<TranscriptSource>) {
     if cache.transcript_exists(file_hash) {
         if let Err(err) = crate::playback::ensure_playable_source_video(file_hash) {
             warn!("[analyzer] Playable source-video conversion failed for {file_hash}: {err}");
         }
         let meta = read_transcript_meta(cache, file_hash);
+        // Use the source we determined pre-analysis (distinguishes UserFile from Lyrics).
+        // Fall back to what Python reported only when we have no prior knowledge.
+        let source = source_override.unwrap_or(meta.source);
+        info!("[analyzer] Persisting transcript_source = {source:?}");
         remove_from_queue(file_hash);
         update_song_analyzed(
             file_hash,
             true,
             meta.language,
-            Some(meta.source),
+            Some(source),
             meta.key,
             Some(meta.tempo),
         );
@@ -558,6 +572,7 @@ fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<PathBuf> {
     let artist = &song.artist;
 
     if title.is_empty() || artist == "Unknown Artist" {
+        info!("[lrclib] Skipping search — missing title or artist metadata");
         return None;
     }
 
@@ -641,12 +656,19 @@ fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<PathBuf> {
         );
     }
 
-    let record = record?;
+    let Some(record) = record else {
+        info!("[lrclib] No suitable match found for \"{title}\" by \"{artist}\"");
+        return None;
+    };
 
-    let plain = record
+    let Some(plain) = record
         .get("plainLyrics")
         .and_then(|v| v.as_str())
-        .filter(|s| !s.is_empty())?;
+        .filter(|s| !s.is_empty())
+    else {
+        info!("[lrclib] Best match has no usable plainLyrics");
+        return None;
+    };
 
     let lines: Vec<String> = plain
         .lines()

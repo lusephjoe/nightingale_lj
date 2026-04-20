@@ -117,10 +117,10 @@ export const SongCard = memo(
 
     const sourceLabel =
       song.transcript_source === "Lyrics"
-        ? "Lyrics"
+        ? "LRCLIB"
         : song.transcript_source === "UserFile"
-          ? "Custom"
-          : "Generated";
+          ? "Custom lyrics"
+          : "Transcribed";
     const displaySource = isReady ? ` (${sourceLabel})` : "";
 
     const disabled = shifting.tempo || shifting.key;
